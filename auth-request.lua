@@ -42,6 +42,8 @@ function globToLuaPattern(glob)
 	-- magic chars: '^', '$', '(', ')', '%', '.', '[', ']', '*', '+', '-', '?'
 	-- https://www.lua.org/manual/5.4/manual.html#6.4.1
 	--
+	-- the header names are always lowercase, thus the glob is lowercased as well.
+	--
 	-- this chain is:
 	-- 1. escaping all the magic chars, adding a `%` in front of all of them,
 	--    except the chars being processed later in the chain;
@@ -52,7 +54,7 @@ function globToLuaPattern(glob)
 	--    counterparts;
 	-- 3. adding start and finish boundaries outside the whole string and,
 	--    being a comma-separated list, between every single item as well.
-	return "^" .. glob:gsub("[%^%$%(%)%%%.%[%]%+%-]", "%%%1"):gsub("*", ".*"):gsub("?", "."):gsub(",", "$,^") .. "$"
+	return "^" .. glob:lower():gsub("[%^%$%(%)%%%.%[%]%+%-]", "%%%1"):gsub("*", ".*"):gsub("?", "."):gsub(",", "$,^") .. "$"
 end
 
 function set_var_pre_2_2(txn, var, value)
