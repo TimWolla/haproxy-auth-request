@@ -1,0 +1,86 @@
+# SPDX-License-Identifier: MIT
+
+varnishtest "Verify that client-provided values are removed if the auth backend does not provide a value."
+feature ignore_unknown_macro
+
+server s1 {
+    rxreq
+    txresp
+} -repeat 4 -start
+
+server s_auth_backend {
+    # No header.
+    rxreq
+    expect req.http.x-user == "attacker"
+    txresp
+
+    # Only one of the headers.
+    accept
+    rxreq
+    txresp \
+        -hdr "x-user: guest"
+
+    # Empty value.
+    accept
+    rxreq
+    txresp \
+        -hdr "x-user: guest" \
+        -hdr "x-groups:"
+
+    # Authentication failed.
+    accept
+    rxreq
+    txresp -status 403
+} -start
+
+haproxy h1 -conf {
+    global
+        lua-prepend-path ${testdir}/../?/http.lua
+        lua-load ${testdir}/../auth-request.lua
+
+    defaults
+        mode http
+
+    # There intentionally is no `http-request deny` to verify the headers for
+    # a failed authentication.
+    listen fe1
+        bind "fd@${fe1}"
+        http-request lua.auth-intercept auth_backend /allow HEAD * x-user,x-groups -
+        http-request set-header x-echo "%[req.hdr(x-user)]|%[req.hdr(x-groups)]|%[req.hdr(x-other)]"
+        http-request set-var(txn.echo) req.hdr(x-echo)
+        http-response set-header x-echo %[var(txn.echo)]
+        server s1 ${s1_addr}:${s1_port}
+
+    backend auth_backend
+        server auth_backend ${s_auth_backend_addr}:${s_auth_backend_port}
+} -start
+
+client c1 -connect ${h1_fe1_sock} {
+    txreq \
+        -hdr "x-user: attacker" \
+        -hdr "x-groups: admins" \
+        -hdr "x-other: value"
+    rxresp
+    expect resp.http.x-echo == "||value"
+
+    txreq \
+        -hdr "x-user: attacker" \
+        -hdr "x-groups: admins" \
+        -hdr "x-other: value"
+    rxresp
+    expect resp.http.x-echo == "guest||value"
+
+    txreq \
+        -hdr "x-user: attacker" \
+        -hdr "x-groups: admins" \
+        -hdr "x-other: value"
+    rxresp
+    expect resp.http.x-echo == "guest||value"
+
+    txreq \
+        -hdr "x-user: attacker" \
+        -hdr "x-groups: admins" \
+        -hdr "x-other: value"
+    rxresp
+    expect resp.http.x-echo == "||value"
+} -run

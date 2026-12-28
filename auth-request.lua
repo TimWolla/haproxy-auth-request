@@ -144,6 +144,31 @@ function auth_request(txn, be, path, method, hdr_req, hdr_succeed, hdr_fail)
 	-- hdr_fail content isn't a dash `-`.
 	local terminate_on_failure = hdr_fail ~= "-"
 
+	-- Transform table of request headers from haproxy's to
+	-- socket.http's format.
+	local headers = {}
+	for header, values in pairs(txn.http:req_get_headers()) do
+		if header_match(header, hdr_req) then
+			-- HAProxy starts the index at 0. Neither pairs() nor ipairs() can be used,
+			-- because the former does not guarantee the order and the latter starts at 1.
+			for i = 0, #values do
+				local v = values[i]
+				if headers[header] == nil then
+					headers[header] = v
+				else
+					headers[header] = headers[header] .. ", " .. v
+				end
+			end
+		end
+
+		-- Remove the headers that are expected to be provided by the auth
+		-- backend. Otherwise a client-provided value could be confused with a
+		-- trusted value if the header is missing in the response.
+		if header_match(header, hdr_succeed) then
+			txn.http:req_del_header(header)
+		end
+	end
+
 	-- Check whether the given backend exists.
 	if core.backends[be] == nil then
 		txn:Alert("Unknown auth-request backend '" .. be .. "'")
@@ -171,24 +196,6 @@ function auth_request(txn, be, path, method, hdr_req, hdr_succeed, hdr_fail)
 			send_response(txn)
 		end
 		return
-	end
-
-	-- Transform table of request headers from haproxy's to
-	-- socket.http's format.
-	local headers = {}
-	for header, values in pairs(txn.http:req_get_headers()) do
-		if header_match(header, hdr_req) then
-			-- HAProxy starts the index at 0. Neither pairs() nor ipairs() can be used,
-			-- because the former does not guarantee the order and the latter starts at 1.
-			for i = 0, #values do
-				local v = values[i]
-				if headers[header] == nil then
-					headers[header] = v
-				else
-					headers[header] = headers[header] .. ", " .. v
-				end
-			end
-		end
 	end
 
 	-- Make request to backend.

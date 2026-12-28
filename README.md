@@ -78,9 +78,11 @@ pattern that should match the HTTP header names to copy from the auth-intercept
 backend to the protected backend server, if the auth-intercept backend respond
 with 2xx response code and the request succeed. All headers received from the
 auth-intercept will override headers with the same name provided by the client.
-Use `*` to copy all headers, or use a dash `-` to not copy any header. HAProxy
-variables are always created, see the [Available Variables](#available-variables)
-section.
+Matching headers provided by the client are always removed from the request, even
+if they are missing in the response or if the request failed. List the headers
+explicitly instead of using `*`, because this would remove almost all headers
+provided by the client. Use a dash `-` to not copy any header. HAProxy variables
+are always created, see the [Available Variables](#available-variables) section.
 * **Headers to copy on Failure**: a comma-separated list of a simplified glob
 pattern that should match the HTTP header names to copy from the auth-intercept
 backend to the client, if the request failed. `auth-intercept` will use the
