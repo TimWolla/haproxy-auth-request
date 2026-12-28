@@ -44,6 +44,8 @@ haproxy h1 -conf {
         bind "fd@${fe1}"
 
         http-request lua.auth-request auth_backend /allow
+        # The variable is not set if the script aborts with an uncaught Lua error.
+        http-request deny deny_status 500 if ! { var(txn.auth_response_code) -m found }
         http-request deny if ! { var(txn.auth_response_successful) -m bool }
 
         server s1 ${s1_addr}:${s1_port}

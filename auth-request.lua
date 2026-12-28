@@ -169,10 +169,15 @@ function auth_request(txn, be, path, method, hdr_req, hdr_succeed, hdr_fail)
 	if method == "*" then
 		method = txn.sf:method()
 	end
-	local response, err = http.send(method:upper(), {
+
+	-- haproxy-lua-http may throw for certain malformed responses.
+	local success, response, err = pcall(http.send, method:upper(), {
 		url = "http://" .. addr .. path,
 		headers = headers,
 	})
+	if not success then
+		response, err = nil, tostring(response)
+	end
 
 	-- `terminate_on_failure == true` means that the Lua script should send the response
 	-- and terminate the transaction in the case of a failure. This will happen when
