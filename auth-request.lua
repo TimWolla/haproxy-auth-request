@@ -79,10 +79,25 @@ function sanitize_header_for_variable(header)
 	return header:gsub("[^a-zA-Z0-9]", "_")
 end
 
+-- Headers that must never be copied between connections, per RFC 9110
+-- section 7.6.1.
+local HOP_BY_HOP_HEADERS = {
+	["connection"] = true,
+	["keep-alive"] = true,
+	["proxy-connection"] = true,
+	["te"] = true,
+	["trailer"] = true,
+	["transfer-encoding"] = true,
+	["upgrade"] = true,
+}
+
 -- header_match checks whether the provided header matches the pattern.
 -- pattern is a comma-separated list of Lua Patterns.
 function header_match(header, pattern)
 	if header == "content-length" or header == "host" or pattern == "-" then
+		return false
+	end
+	if HOP_BY_HOP_HEADERS[header] then
 		return false
 	end
 	for p in pattern:gmatch("[^,]*") do
