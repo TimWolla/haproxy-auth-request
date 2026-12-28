@@ -83,7 +83,7 @@ local HOP_BY_HOP_HEADERS = {
 -- header_match checks whether the provided header matches the pattern.
 -- pattern is a comma-separated list of Lua Patterns.
 function header_match(header, pattern)
-	if header == "content-length" or header == "host" or pattern == "-" then
+	if header == "content-length" or pattern == "-" then
 		return false
 	end
 	if HOP_BY_HOP_HEADERS[header] then
@@ -152,8 +152,9 @@ function auth_request(txn, be, path, method, hdr_req, hdr_succeed, hdr_fail)
 
 		-- Remove the headers that are expected to be provided by the auth
 		-- backend. Otherwise a client-provided value could be confused with a
-		-- trusted value if the header is missing in the response.
-		if header_match(header, hdr_succeed) then
+		-- trusted value if the header is missing in the response. The host is
+		-- kept, because it is mandatory and usually not part of a response.
+		if header ~= "host" and header_match(header, hdr_succeed) then
 			txn.http:req_del_header(header)
 		end
 	end

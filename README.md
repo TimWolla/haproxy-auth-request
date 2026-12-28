@@ -173,8 +173,8 @@ response.
 The requested URL is the one given in the second parameter.
 
 Any request headers will be forwarded as-is to the auth-request backend, with
-the exception of the `content-length` header which will be stripped, because
-the request body will not be forwarded.
+the exception of the `content-length` header, because the request body will not
+be forwarded, and hop-by-hop headers such as `connection`.
 
 ## Known limitations
 
