@@ -22,6 +22,13 @@
 --
 -- SPDX-License-Identifier: MIT
 
+local haproxy_version = core.get_info().Version
+local major, minor = haproxy_version:match("^(%d+)%.(%d+)")
+major, minor = tonumber(major), tonumber(minor)
+if major < 2 or (major == 2 and minor < 2) then
+	error("auth-request.lua requires HAProxy 2.2 or newer, running on " .. haproxy_version .. ".", 0)
+end
+
 local http = require("haproxy-lua-http")
 
 core.register_action("auth-request", { "http-req" }, function(txn, be, path)
@@ -55,24 +62,6 @@ function globToLuaPattern(glob)
 	-- 3. adding start and finish boundaries outside the whole string and,
 	--    being a comma-separated list, between every single item as well.
 	return "^" .. glob:lower():gsub("[%^%$%(%)%%%.%[%]%+%-]", "%%%1"):gsub("*", ".*"):gsub("?", "."):gsub(",", "$,^") .. "$"
-end
-
-function set_var_pre_2_2(txn, var, value)
-	return txn:set_var(var, value)
-end
-function set_var_post_2_2(txn, var, value)
-	return txn:set_var(var, value, true)
-end
-
-set_var = function(txn, var, value)
-	local success = pcall(set_var_post_2_2, txn, var, value)
-	if success then
-		set_var = set_var_post_2_2
-	else
-		set_var = set_var_pre_2_2
-	end
-
-	return set_var(txn, var, value)
 end
 
 function sanitize_header_for_variable(header)
@@ -137,7 +126,7 @@ end
 -- * method == "*": call the auth service using the same method used by the client.
 -- * hdr_fail == "-": make the Lua script to not terminate the request.
 function auth_request(txn, be, path, method, hdr_req, hdr_succeed, hdr_fail)
-	set_var(txn, "txn.auth_response_successful", false)
+	txn:set_var("txn.auth_response_successful", false, true)
 
 	-- `terminate_on_failure == true` means that the Lua script should send the response
 	-- and terminate the transaction in the case of a failure. This will happen when
@@ -172,7 +161,7 @@ function auth_request(txn, be, path, method, hdr_req, hdr_succeed, hdr_fail)
 	-- Check whether the given backend exists.
 	if core.backends[be] == nil then
 		txn:Alert("Unknown auth-request backend '" .. be .. "'")
-		set_var(txn, "txn.auth_response_code", 500)
+		txn:set_var("txn.auth_response_code", 500, true)
 		if terminate_on_failure then
 			send_response(txn)
 		end
@@ -191,7 +180,7 @@ function auth_request(txn, be, path, method, hdr_req, hdr_succeed, hdr_fail)
 	end
 	if addr == nil then
 		txn:Warning("No servers available for auth-request backend: '" .. be .. "'")
-		set_var(txn, "txn.auth_response_code", 500)
+		txn:set_var("txn.auth_response_code", 500, true)
 		if terminate_on_failure then
 			send_response(txn)
 		end
@@ -215,18 +204,18 @@ function auth_request(txn, be, path, method, hdr_req, hdr_succeed, hdr_fail)
 	-- Check whether we received a valid HTTP response.
 	if response == nil then
 		txn:Warning("Failure in auth-request backend '" .. be .. "': " .. err)
-		set_var(txn, "txn.auth_response_code", 500)
+		txn:set_var("txn.auth_response_code", 500, true)
 		if terminate_on_failure then
 			send_response(txn)
 		end
 		return
 	end
 
-	set_var(txn, "txn.auth_response_code", response.status_code)
+	txn:set_var("txn.auth_response_code", response.status_code, true)
 	local response_ok = 200 <= response.status_code and response.status_code < 300
 
 	for header, value in response:get_headers(true) do
-		set_var(txn, "req.auth_response_header." .. sanitize_header_for_variable(header), value)
+		txn:set_var("req.auth_response_header." .. sanitize_header_for_variable(header), value, true)
 		if response_ok and hdr_succeed ~= "-" and header_match(header, hdr_succeed) then
 			txn.http:req_set_header(header, value)
 		end
@@ -234,14 +223,14 @@ function auth_request(txn, be, path, method, hdr_req, hdr_succeed, hdr_fail)
 
 	-- response_ok means 2xx: allow request.
 	if response_ok then
-		set_var(txn, "txn.auth_response_successful", true)
+		txn:set_var("txn.auth_response_successful", true, true)
 	-- Don't allow codes < 200 or >= 300.
 	-- Forward the response to the client if required.
 	elseif terminate_on_failure then
 		send_response(txn, response, hdr_fail)
 	-- Codes with Location: Passthrough location at redirect.
 	elseif response.status_code == 301 or response.status_code == 302 or response.status_code == 303 or response.status_code == 307 or response.status_code == 308 then
-		set_var(txn, "txn.auth_response_location", response:get_header("location", "last"))
+		txn:set_var("txn.auth_response_location", response:get_header("location", "last"), true)
 	-- 401 / 403: Do nothing, everything else: log.
 	elseif response.status_code ~= 401 and response.status_code ~= 403 then
 		txn:Warning("Invalid status code in auth-request backend '" .. be .. "': " .. response.status_code)

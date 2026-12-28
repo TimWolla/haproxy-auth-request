@@ -2,7 +2,6 @@
 
 varnishtest "Verify that multi-valued filtered auth backend response headers are passed to the client."
 feature ignore_unknown_macro
-feature cmd "dpkg --compare-versions ${haproxy_version} ge 2.2"
 
 server s_auth_backend {
     rxreq

@@ -2,7 +2,6 @@
 
 varnishtest "Verify that a backend sending garbage denies access with auth-intercept."
 feature ignore_unknown_macro
-feature cmd "dpkg --compare-versions ${haproxy_version} ge 2.2"
 
 server s1 {
     rxreq

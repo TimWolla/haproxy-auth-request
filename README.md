@@ -6,13 +6,13 @@ loosely based on the [ngx_http_auth_request_module] module for nginx.
 
 ## Requirements
 
-- HAProxy 1.8.4+ (2.2.0+ recommended)
+- HAProxy 2.2.0+
   - Only the latest version of each HAProxy branch is supported.
 - `USE_LUA=1` must be set at compile time.
 - [haproxy-lua-http] must be available within the Lua path.
   - A `json` library within the Lua path (dependency of haproxy-lua-http).
-  - With HAProxy 2.1.3+ you can use the [`lua-prepend-path`] configuration
-    option to specify the search path.
+  - You can use the [`lua-prepend-path`] configuration option to specify the
+    search path.
 
 ## Usage
 
@@ -105,11 +105,6 @@ characters and `?` to match a single char. `*` will match any header name.
 `x-*` will match all header names started with `x-`. `x-????` will match
 `x-user` but will not match neither `x-token` nor `x-id`.
 
-HAProxy 2.1 or older: the On Failure param (the last one) will close the
-transaction and respond to the client if the value is not a dash `-`, however
-this feature is only supported on HAProxy 2.2 or newer. The only supported
-option on 2.1 and older is a dash `-`.
-
 ### Available Variables
 
 auth-request uses HAProxy variables to communicate the results back to you. The
@@ -189,5 +184,5 @@ the request body will not be forwarded.
 
 [ngx_http_auth_request_module]: http://nginx.org/en/docs/http/ngx_http_auth_request_module.html
 [haproxy-lua-http]: https://github.com/haproxytech/haproxy-lua-http
-[`lua-prepend-path`]: http://cbonte.github.io/haproxy-dconv/2.1/configuration.html#lua-prepend-path
+[`lua-prepend-path`]: http://cbonte.github.io/haproxy-dconv/2.2/configuration.html#lua-prepend-path
 [`var()` sample fetch]: http://cbonte.github.io/haproxy-dconv/2.2/configuration.html#7.3.2-var

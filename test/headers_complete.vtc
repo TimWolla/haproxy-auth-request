@@ -2,7 +2,6 @@
 
 varnishtest "Verify that filtered request headers are passed to the auth-intercept backend."
 feature ignore_unknown_macro
-feature cmd "dpkg --compare-versions ${haproxy_version} ge 2.2"
 
 server s1 {
     rxreq
