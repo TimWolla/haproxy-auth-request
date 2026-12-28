@@ -152,7 +152,10 @@ function auth_request(txn, be, path, method, hdr_req, hdr_succeed, hdr_fail)
 	local headers = {}
 	for header, values in pairs(txn.http:req_get_headers()) do
 		if header_match(header, hdr_req) then
-			for i, v in pairs(values) do
+			-- HAProxy starts the index at 0. Neither pairs() nor ipairs() can be used,
+			-- because the former does not guarantee the order and the latter starts at 1.
+			for i = 0, #values do
+				local v = values[i]
 				if headers[header] == nil then
 					headers[header] = v
 				else

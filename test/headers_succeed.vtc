@@ -8,6 +8,7 @@ server s1 {
     expect req.http.x-user == "admin"
     expect req.http.x-passwd == "<undef>"
     expect req.http.token == "asd"
+    expect req.http.x-groups == "a,b"
     expect req.http.other == "<undef>"
     txresp -status 201
 } -start
@@ -18,6 +19,8 @@ server s_auth_backend {
         -hdr "x-user: admin" \
         -hdr "x-passwd: 123" \
         -hdr "token: asd" \
+        -hdr "x-groups: a" \
+        -hdr "x-groups: b" \
         -hdr "other: value"
 } -start
 
@@ -29,7 +32,7 @@ haproxy h1 -conf {
     listen fe1
         mode http
         bind "fd@${fe1}"
-        http-request lua.auth-intercept auth_backend /allow * * x-user,token -
+        http-request lua.auth-intercept auth_backend /allow * * x-user,x-groups,token -
         http-request deny if ! { var(txn.auth_response_successful) -m bool }
         server s1 ${s1_addr}:${s1_port}
 
