@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: MIT
+
+varnishtest "Verify that a backend sending garbage denies access with auth-intercept."
+feature ignore_unknown_macro
+feature cmd "dpkg --compare-versions ${haproxy_version} ge 2.2"
+
+server s1 {
+    rxreq
+    txresp
+} -repeat 9 -start
+
+server s_auth_backend {
+    rxreq
+    send "foo"
+    accept
+    rxreq
+    send "foo\r\n"
+    accept
+    rxreq
+    send "HTTP/1.0 200 Ok"
+    accept
+    rxreq
+    send "HTTP\r\n"
+    accept
+    rxreq
+    send "HTTP/1\r\n"
+    accept
+    rxreq
+    send "HTTP/1.0 200 Ok\r\n"
+    accept
+    rxreq
+    send "HTTP/1.0 XXX Fail\r\n\r\n"
+    accept
+    rxreq
+    send "HTTP/1.0 200 Ok\r\nfoo\r\n\r\n"
+    accept
+    rxreq
+    send "HTTP/1.0 200 Ok\r\nContent-Length: 3\r\nContent-Length: 3\r\n\r\nfoo"
+} -start
+
+haproxy h1 -conf {
+    global
+        lua-prepend-path ${testdir}/../?/http.lua
+        lua-load ${testdir}/../auth-request.lua
+
+    # There intentionally is no `http-request deny`, auth-intercept must
+    # terminate the request itself.
+    listen fe1
+        mode http
+        bind "fd@${fe1}"
+
+        http-request lua.auth-intercept auth_backend /allow GET * - *
+
+        server s1 ${s1_addr}:${s1_port}
+
+    backend auth_backend
+        mode http
+        server auth_backend ${s_auth_backend_addr}:${s_auth_backend_port}
+} -start
+
+client c1 -connect ${h1_fe1_sock} {
+    txreq
+    rxresp
+    expect resp.status == 500
+} -repeat 9 -run

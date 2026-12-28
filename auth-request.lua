@@ -124,10 +124,18 @@ end
 function auth_request(txn, be, path, method, hdr_req, hdr_succeed, hdr_fail)
 	set_var(txn, "txn.auth_response_successful", false)
 
+	-- `terminate_on_failure == true` means that the Lua script should send the response
+	-- and terminate the transaction in the case of a failure. This will happen when
+	-- hdr_fail content isn't a dash `-`.
+	local terminate_on_failure = hdr_fail ~= "-"
+
 	-- Check whether the given backend exists.
 	if core.backends[be] == nil then
 		txn:Alert("Unknown auth-request backend '" .. be .. "'")
 		set_var(txn, "txn.auth_response_code", 500)
+		if terminate_on_failure then
+			send_response(txn)
+		end
 		return
 	end
 
@@ -144,6 +152,9 @@ function auth_request(txn, be, path, method, hdr_req, hdr_succeed, hdr_fail)
 	if addr == nil then
 		txn:Warning("No servers available for auth-request backend: '" .. be .. "'")
 		set_var(txn, "txn.auth_response_code", 500)
+		if terminate_on_failure then
+			send_response(txn)
+		end
 		return
 	end
 
@@ -178,11 +189,6 @@ function auth_request(txn, be, path, method, hdr_req, hdr_succeed, hdr_fail)
 	if not success then
 		response, err = nil, tostring(response)
 	end
-
-	-- `terminate_on_failure == true` means that the Lua script should send the response
-	-- and terminate the transaction in the case of a failure. This will happen when
-	-- hdr_fail content isn't a dash `-`.
-	local terminate_on_failure = hdr_fail ~= "-"
 
 	-- Check whether we received a valid HTTP response.
 	if response == nil then
