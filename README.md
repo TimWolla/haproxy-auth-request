@@ -91,6 +91,13 @@ leave to the HAProxy configuration the task to deny the request based on the
 `txn.auth_response_successful` variable. HAProxy variables are always created,
 see the [Available Variables](#available-variables) section.
 
+> [!WARNING]
+> Always deny the request based on the `txn.auth_response_successful` variable,
+> as shown in step 4 of [Usage](#usage), even if **Headers to copy on Failure**
+> is not a dash `-`. HAProxy continues processing the request if it aborts the
+> Lua script, for example due to a timeout. The request would then reach the
+> protected backend server without being authenticated.
+
 Simplified glob pattern: use an asterisk `*` to match any sequence of
 characters and `?` to match a single char. `*` will match any header name.
 `x-*` will match all header names started with `x-`. `x-????` will match
