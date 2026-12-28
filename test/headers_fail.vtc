@@ -24,7 +24,7 @@ haproxy h1 -conf {
     listen fe1
         mode http
         bind "fd@${fe1}"
-        http-request lua.auth-intercept auth_backend / * * - x-user,x-reason
+        http-request lua.auth-intercept auth_backend /allow * * - x-user,x-reason
 
     backend auth_backend
         mode http

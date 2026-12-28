@@ -29,7 +29,7 @@ haproxy h1 -conf {
     listen fe1
         mode http
         bind "fd@${fe1}"
-        http-request lua.auth-intercept auth_backend / * * x-user,token -
+        http-request lua.auth-intercept auth_backend /allow * * x-user,token -
         http-request deny if ! { var(txn.auth_response_successful) -m bool }
         server s1 ${s1_addr}:${s1_port}
 
