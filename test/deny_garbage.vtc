@@ -6,7 +6,7 @@ feature ignore_unknown_macro
 server s1 {
     rxreq
     txresp
-} -repeat 7 -start
+} -repeat 8 -start
 
 server s_auth_backend {
     rxreq
@@ -29,6 +29,9 @@ server s_auth_backend {
     accept
     rxreq
     send "HTTP/1.0 XXX Fail\r\n\r\n"
+    accept
+    rxreq
+    send "HTTP/1.0 200 Ok\r\nfoo\r\n\r\n"
 } -start
 
 haproxy h1 -conf {
@@ -54,4 +57,4 @@ client c1 -connect ${h1_fe1_sock} {
     txreq
     rxresp
     expect resp.status == 403
-} -repeat 7 -run
+} -repeat 8 -run
